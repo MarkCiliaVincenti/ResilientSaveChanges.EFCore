@@ -81,7 +81,7 @@ services.AddPooledDbContextFactory<MyDbContext>(options =>
         options =>
         {
             options.EnableRetryOnFailure(
-                Constants.MAX_RETRY_COUNT, 
+                Constants.MAX_RETRY_COUNT,
                 TimeSpan.FromSeconds(Constants.MAX_RETRY_DELAY_SECONDS),
                 null);
             options.CommandTimeout(Constants.COMMAND_TIMEOUT);

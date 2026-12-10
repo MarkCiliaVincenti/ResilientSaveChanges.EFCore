@@ -20,37 +20,8 @@ public static class ResilientSaveChangesConfig
 
     private static int? _concurrentSaveChangesLimit;
 
-    /// <summary>
-    /// Defines how many concurrent ResilientSaveChanges / ResilientSaveChangesAsync can be allowed.
-    /// Default (null) means unlimited.
-    /// </summary>
-    public static int? ConcurrentSaveChangesLimit
-    {
-        get
-        {
-            return _concurrentSaveChangesLimit;
-        }
-        set
-        {
-            _concurrentSaveChangesLimit = value;
-            _semaphoreSlim = value.HasValue ? new(value.Value) : null;
-        }
-    }
-
-    /// <summary>
-    /// <see cref="ILogger"/> instance used for logging long running ResilientSaveChanges /
-    /// ResilientSaveChangesAsync. Will use <see cref="Debug.WriteLine(string?)"/> if set to null while
-    /// <see cref="LoggerWarnLongRunning"/> has a value.
-    /// </summary>
-    public static ILogger? Logger { get; set; }
-
-    /// <summary>
-    /// The number of milliseconds taken to execute the ResilientSaveChanges / ResilientSaveChangesAsync
-    /// that will trigger a logged warning. Default (null) means disabled.
-    /// </summary>
-    public static int? LoggerWarnLongRunning { get; set; }
-
-    extension<T>(T context) where T : DbContext
+    extension<T>(T context)
+        where T : DbContext
     {
         /// <summary>
         /// Resilient synchronous <see cref="DbContext.SaveChanges()"/>.
@@ -62,6 +33,7 @@ public static class ResilientSaveChangesConfig
                 ResilientTransaction<T>.New(context).Execute(context.SaveChanges);
                 return;
             }
+
             _semaphoreSlim.Wait();
             try
             {
@@ -78,16 +50,14 @@ public static class ResilientSaveChangesConfig
         /// </summary>
         /// <param name="cancellationToken">The cancellation token passed on
         /// to <see cref="DbContext.SaveChangesAsync(CancellationToken)"/>.</param>
-        public async Task ResilientSaveChangesAsync(
-            CancellationToken cancellationToken = default
-        )
+        /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        public async Task ResilientSaveChangesAsync(CancellationToken cancellationToken = default)
         {
             if (_semaphoreSlim is null)
             {
                 await ResilientTransaction<T>.New(context).ExecuteAsync(
                     async () => await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false),
-                    cancellationToken
-                ).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
                 return;
             }
 
@@ -96,8 +66,7 @@ public static class ResilientSaveChangesConfig
             {
                 await ResilientTransaction<T>.New(context).ExecuteAsync(
                     async () => await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false),
-                    cancellationToken
-                ).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -106,7 +75,39 @@ public static class ResilientSaveChangesConfig
         }
     }
 
-    private class ResilientTransaction<T> where T : DbContext
+    /// <summary>
+    /// Gets or sets how many concurrent ResilientSaveChanges / ResilientSaveChangesAsync can be allowed.
+    /// Default (null) means unlimited.
+    /// </summary>
+    public static int? ConcurrentSaveChangesLimit
+    {
+        get
+        {
+            return _concurrentSaveChangesLimit;
+        }
+
+        set
+        {
+            _concurrentSaveChangesLimit = value;
+            _semaphoreSlim = value.HasValue ? new(value.Value) : null;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets <see cref="ILogger"/> instance used for logging long running ResilientSaveChanges /
+    /// ResilientSaveChangesAsync. Will use <see cref="Debug.WriteLine(string?)"/> if set to null while
+    /// <see cref="LoggerWarnLongRunning"/> has a value.
+    /// </summary>
+    public static ILogger? Logger { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of milliseconds taken to execute the ResilientSaveChanges / ResilientSaveChangesAsync
+    /// that will trigger a logged warning. Default (null) means disabled.
+    /// </summary>
+    public static int? LoggerWarnLongRunning { get; set; }
+
+    private class ResilientTransaction<T>
+        where T : DbContext
     {
         private readonly T _context;
 
